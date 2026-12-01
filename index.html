@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RE-Wall Planner | 보강토 옹벽 계획 시스템</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Outfit:wght@300;400;600;700&family=Pretendard:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Load Three.js and OrbitControls via standard scripts (compatible with local file://) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body class="dark-theme">
+    <div id="app" class="app-container">
+        <!-- Header & Stepper -->
+        <header class="main-header">
+            <div class="logo">
+                <h1 style="color: white;">보강토옹벽</h1>
+            </div>
+            
+            <nav class="stepper">
+                <div class="step active" data-step="1">
+                    <span class="step-lbl">지형/설계조건</span>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step" data-step="2">
+                    <span class="step-lbl">비탈면 계획</span>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step" data-step="3">
+                    <span class="step-lbl">옹벽 선형</span>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step" data-step="4">
+                    <span class="step-lbl">보강토 블럭 계획</span>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step" data-step="5">
+                    <span class="step-lbl">보강재 계획</span>
+                </div>
+                <div class="step-connector"></div>
+                <div class="step" data-step="6">
+                    <span class="step-lbl">보강토옹벽 확인</span>
+                </div>
+            </nav>
+            <div class="header-actions">
+                <button id="toggle-3d" class="toggle-btn premium-btn">📦 3D VIEW</button>
+                <button id="save-btn" class="glass-btn">💾</button>
+                <button id="export-header-btn" class="glass-btn">📄</button>
+            </div>
+        </header>
+
+        <main class="content-grid">
+            <!-- Sidebar: Inputs -->
+            <aside class="sidebar-inputs glass-panel">
+                <div class="sidebar-header" style="margin-bottom: 0;">
+                </div>
+                
+                <div id="input-container" class="scroll-area">
+                    <!-- Dynamic inputs based on step will be injected here -->
+                </div>
+
+                <!-- Unified Reference Image Area -->
+                <div id="sidebar-ref-area" style="display: none; margin-top: auto; padding: 12px; background: rgba(255,255,255,0.05); border-top: 1px solid var(--border);">
+                    <div id="ref-image-header" style="font-size:12px; font-weight:800; color:var(--accent-orange); margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                        <span id="ref-image-title">설계 기준 참조</span>
+                    </div>
+                    <div style="background:white; border-radius:6px; padding:5px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
+                        <img id="ref-image-src" src="" style="width:100%; height:auto; display:block; border-radius:4px; cursor: zoom-in;" onclick="window.open(this.src, '_blank')">
+                    </div>
+                    <div id="ref-image-footer" style="margin-top:10px; font-size:10px; color:#94a3b8; line-height:1.4;">
+                        * 이미지를 클릭하면 크게 볼 수 있습니다.
+                    </div>
+                </div>
+
+            </aside>
+
+            <!-- Viewer: Center Visualization -->
+            <section class="main-viewer glass-panel">
+                <div id="canvas-container" class="canvas-wrapper vertical-split">
+                    <!-- 2D View Sections -->
+                    <div class="view-section">
+                        <div class="section-label" id="plan-label">평면도 (Plan View)</div>
+                        <svg id="plan-canvas" viewBox="0 0 800 300"></svg>
+                    </div>
+                    <div id="view-resizer" class="view-divider"></div>
+                    <div class="view-section" style="display: flex; position: relative; overflow: hidden;">
+                        <div id="profile-label" class="section-label">검토단면상세도</div>
+                        <svg id="profile-canvas" viewBox="0 0 800 300" style="flex: 1; min-width: 0;"></svg>
+                        <div id="grid-edit-panel" style="display: none; width: 420px; flex-shrink: 0; background: var(--bg-white); border-left: 1px solid var(--border); overflow-y: auto; padding: 15px; box-sizing: border-box;">
+                            <!-- Grid edit table will be injected here -->
+                        </div>
+                    </div>
+
+                    <!-- 3D View Overlay -->
+                    <div id="view-3d-container" class="view-3d-overlay hidden">
+                        <div id="three-canvas"></div>
+                        <div class="three-controls">
+                            <span>🖱️ Rotate: Left | Pan: Right | Zoom: Wheel</span>
+                            <button id="close-3d" class="glass-btn">종료</button>
+                        </div>
+                    </div>
+
+                    <!-- Section View Overlay (New) -->
+                    <div id="section-modal" class="view-section-overlay hidden">
+                        <div class="section-panel">
+                            <div class="section-header">
+                                <h3 id="section-title">단면도 (Cross-Section)</h3>
+                                <button id="close-section" class="close-btn">&times;</button>
+                            </div>
+                            <div class="section-body">
+                                <svg id="section-canvas" viewBox="0 0 500 600"></svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        <!-- Report Overlay -->
+        <div id="report-overlay" class="report-overlay">
+            <div class="report-actions">
+                <button onclick="window.print()" class="premium-btn">🖨️ 인쇄 / PDF 저장</button>
+                <button onclick="document.getElementById('report-overlay').classList.remove('visible')" class="glass-btn" style="background:#f1f5f9; color:#475569;">닫기</button>
+            </div>
+            <div id="report-content" class="report-content">
+                <!-- Dynamic content will be injected here -->
+            </div>
+        </div>
+    </div>
+    <!-- Global Loading Overlay -->
+    <div id="global-loader" class="loading-overlay hidden">
+        <div class="premium-spinner"></div>
+        <div class="loading-text">MSEW 엔진 분석 진행 중...</div>
+    </div>
+
+    <script src="geometry-core.js?v=20260409"></script>
+    <script src="app.js?v=20260409"></script>
+    <script src="three-viewer.js?v=20260409"></script>
+</body>
+</html>
